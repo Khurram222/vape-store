@@ -1,65 +1,134 @@
-import Image from "next/image";
+import HeroBanner from './components/HeroBanner';
+import PromoBanners from './components/PromoBanners';
+import TrendingSection from './components/TrendingSection';
+import { client, urlFor } from './lib/sanity';
 
-export default function Home() {
+async function getProducts() {
+  try {
+    const query = `*[_type == "product"]{
+      _id,
+      name,
+      price,
+      description,
+      image,
+      stock,
+      slug,
+      rating,
+      reviews
+    }`;
+    return await client.fetch(query, {}, { timeout: 5000 });
+  } catch (error) {
+    console.error("Sanity Products Fetch Error:", error);
+    return [];
+  }
+}
+
+async function getHeroBanners() {
+  try {
+    const query = `*[_type == "heroBanner"]{
+      _id,
+      altText,
+      "imageUrl": image.asset->url
+    }`;
+    return await client.fetch(query, {}, { timeout: 5000 });
+  } catch (error) {
+    console.error("Sanity Banners Fetch Error:", error);
+    return [];
+  }
+}
+
+async function getTrendingProducts() {
+  try {
+    const query = `*[_type == "trending"]{
+      _id,
+      title,
+      subtitle,
+      price,
+      description,
+      image,
+      slug
+    }`;
+    return await client.fetch(query, {}, { timeout: 5000 });
+  } catch (error) {
+    console.error("Sanity Trending Fetch Error:", error);
+    return [];
+  }
+}
+
+export default async function Home() {
+  const products = await getProducts();
+  const heroBannersData = await getHeroBanners();
+  const trendingProducts = await getTrendingProducts();
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <div className="w-full max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
+
+      <HeroBanner banners={heroBannersData} />
+      
+      <PromoBanners />
+      
+      <TrendingSection products={trendingProducts} />
+
+      {/* New Arrivals - Responsive Grid */}
+      <section className="mt-6 sm:mt-8 md:mt-10">
+  <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-gray-800  pl-3 sm:pl-4 mb-4 sm:mb-6">
+     New Arrivals
+  </h2>
+  
+  {products?.length === 0 ? (
+    <p className="text-gray-500 text-sm sm:text-base">No products yet. Add some in the admin panel or check connection.</p>
+  ) : (
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4 md:gap-5">
+      {products?.map((product: any) => (
+        // 🚀 UPAR WALE TRENDING CARD KA STRUCTURE (lekin variables neechy waly code ke)
+        <div
+          key={product._id}
+          className="flex flex-col items-center text-center group/card cursor-pointer"
+        >
+          {/* Image - Square with hover zoom */}
+          <div className="w-full aspect-square flex items-center justify-center p-2 sm:p-3 bg-white transition-transform duration-300 group-hover/card:scale-105">
+            {product.image && (
+              <img 
+                src={urlFor(product.image).width(300).url()} 
+                alt={product.name}
+                className="max-h-full max-w-full object-contain mix-blend-multiply"
+                draggable="false"
+              />
+            )}
+          </div>
+
+          {/* Title - Line clamp 2 */}
+          <h3 className="text-[11px] xs:text-[12px] sm:text-[13px] text-gray-800 font-medium line-clamp-2 min-h-[32px] sm:min-h-[36px] px-1 tracking-tight leading-snug hover:text-[#A80F16] transition-colors">
+            {product.name}
+          </h3>
+
+          {/* Price */}
+          <p className="text-[12px] sm:text-[14px] font-bold text-black mt-1 sm:mt-1.5">
+            ${product.price}
           </p>
+
+          {/* Rating Stars + Reviews */}
+          <div className="flex items-center justify-center gap-0.5 sm:gap-1 mt-1 sm:mt-2 flex-wrap">
+            <div className="flex items-center gap-0.5 text-black text-[9px] sm:text-[11px]">
+              {[...Array(5)].map((_, index) => (
+                <span 
+                  key={index} 
+                  className={index < (product.rating || 5) ? "text-black" : "text-gray-200"}
+                >
+                  ★
+                </span>
+              ))}
+            </div>
+            <span className="text-[9px] sm:text-[11px] text-gray-500 font-medium pl-0.5 sm:pl-1">
+              {product.reviews || 0} Reviews
+            </span>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+      ))}
+    </div>
+  )}
+</section>
+
     </div>
   );
 }
